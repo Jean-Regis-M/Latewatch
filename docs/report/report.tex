@@ -1,0 +1,180 @@
+% SPDX-License-Identifier: MIT
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\lstset{basicstyle=\ttfamily\small, columns=fullflexible, frame=single,
+        breaklines=true, keywordstyle=\bfseries, language=C}
+
+\title{latewatch: Deadline Supervision and a Timing Fault Black Box for QNX 8.0\\[4pt]
+\large Technical Report}
+\author{latewatch contributors}
+\date{November 2026}
+
+\begin{document}
+\sloppy
+\maketitle
+
+\begin{abstract}
+latewatch is an open source supervisor for time critical tasks on QNX 8.0.
+Tasks report checkpoints through non blocking QNX pulses. A supervisor running
+at a higher priority detects late, silent and out of order execution, escalates
+from logging to degrading, restarting and withholding the watchdog, and asks a
+recorder to freeze a ring buffered kernel trace. The recorder classifies the
+fault as the task's own overrun, interference by named higher priority
+threads, or blocking. Every component runs under its own QNX security type,
+and a custom policy permission controls who may register. On QNX 8.0 in
+QEMU with the policy enforced, a 33 check end to end scenario passes in
+consecutive runs. This report describes the design, the implementation and
+the verification, and states what has not yet been verified.
+\end{abstract}
+
+\section{Problem}
+QNX provides \texttt{ham} for process death and \texttt{wdtkick} for system
+liveness. Neither detects a task that keeps running but misses its deadlines,
+which is how many timing failures begin. The Adaptive Partitioning scheduler,
+used in earlier releases for CPU budgets, is not part of QNX 8.0. When a
+deadline is missed, the scheduling history that would explain it is
+normally not retained.
+
+\section{Design}
+\subsection{Supervision model}
+A task declares checkpoints and the permitted transitions between them, each
+with a time limit, plus an alive period. The supervision core is portable C
+without allocation or operating system calls; time is supplied by the caller.
+A report for an undeclared transition is a sequence error; a report after the
+limit is a deadline miss; a periodic tick raises a deadline miss as soon as
+the largest bound out of the current checkpoint has passed, so a silent task
+is caught without waiting for it. Each violation adds a strike. Strikes map to
+the actions log, degrade, restart and withhold, survive restarts, and clear
+after a configurable number of clean transitions.
+
+\subsection{QNX integration}
+\begin{itemize}
+\item \textbf{Channel and pulses.} \texttt{latewatchd} publishes a channel
+with \texttt{name\_attach}. Registration is a synchronous message; reports are
+pulses, so a task never blocks on its supervisor. The kernel supplies each
+pulse's \texttt{scoid}; reports are accepted only from the connection that
+registered the task.
+\item \textbf{Tick.} A \texttt{timer\_create} timer delivers a pulse every
+millisecond to the daemon's own channel.
+\item \textbf{Priorities.} The supervisor runs at \texttt{SCHED\_FIFO} 40, the
+demonstration task at 20, the recorder at 10.
+\item \textbf{Resource manager.} \texttt{/dev/latewatch/status} exposes live
+state; it is attached with \texttt{secpol\_resmgr\_attach}.
+\item \textbf{Restarts.} Restarted tasks are spawned with
+\texttt{posix\_spawn} under a derived security type.
+\end{itemize}
+
+\subsection{Black box}
+\texttt{lw\_blackbox} runs libtracelog in ring mode, recording only thread and
+process events in wide format (pid, tid, priority, policy). On an incident
+message it replies at once, lowers its priority (a QNX server inherits its
+client's priority on receive), stops the ring to flush it to disk and restarts
+recording. The analysis sweeps the trace with libtraceparser over the late
+window, tracking the thread running on each CPU and the task's state, and
+reports one of: \emph{self overrun} (task running at least 60\% of the
+window), \emph{interference} (task ready at least 30\%, with the threads that
+held the CPUs), \emph{blocked} (one kernel state at least 50\%), or
+\emph{mixed}. The supervisor's notification uses \texttt{TimerTimeout} on both
+the send and reply phases, so a stalled recorder cannot stall supervision.
+
+\subsection{Security policy}
+\begin{lstlisting}
+secpol_permission_t *p = secpol_get_permission(NULL, "latewatch", "register", 0);
+if (secpol_check_permission(&info, secpol_type_id(), p) == -1)
+    MsgError(rcvid, EPERM);
+secpol_posix_spawnattr_settypeid(NULL, &attr, "task", 0);
+secpol_transition_type(NULL, NULL, 0);   /* after initialisation */
+\end{lstlisting}
+The policy was produced with \texttt{mkqnximage --secpol=develop} and
+\texttt{secpolgenerate} while the test scenario ran, curated by a script that
+renames generated types, reviewed, and enforced with
+\texttt{--secpol=secure}. Table~\ref{tab:types} lists the latewatch types.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+Type & Purpose and key rights \\
+\midrule
+\texttt{latewatchd\_t} & start up: attaches its two paths, spawns, sets types \\
+\texttt{latewatchd\_run\_t} & after transition: spawns tasks only as \texttt{demo\_plant\_t}; no \texttt{pathspace} \\
+\texttt{demo\_plant\_t} & connects to latewatchd; holds \texttt{latewatch:register} \\
+\texttt{lw\_blackbox\_t} & attaches its name; \texttt{trace}; \texttt{xprocess\_query} \\
+\texttt{user\_root\_t} & root shell: may connect and read status; not granted \texttt{register} \\
+\bottomrule
+\end{tabular}
+\caption{Security types in the enforced policy.}
+\label{tab:types}
+\end{table}
+
+\section{Verification}
+All recorded runs used QNX SDP 8.0 images built by \texttt{mkqnximage} for
+x86\_64, booted in QEMU 8.2.2 with KVM inside WSL2 on a Windows 11 host. The
+code builds for \texttt{aarch64le} and \texttt{x86\_64} with
+\texttt{-Wall -Wextra -Werror -Wconversion -Wshadow}.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+Suite & Environment & Result \\
+\midrule
+Unit tests (13) & QNX 8.0 x86\_64 & 13/13 pass \\
+System scenario & no policy & 31/31 pass \\
+System scenario & secure policy, 3 consecutive runs & 33/33 pass each \\
+System scenario & secure policy, repository script & 33/33 pass \\
+Raspberry Pi 5 & hardware & not run \\
+\bottomrule
+\end{tabular}
+\caption{Test results.}
+\end{table}
+
+The scenario injects a 300\,ms stall, a skipped step, a priority 30 CPU hog
+and an eight cycle compute overrun, sends forged pulses and attempts an
+unauthorised registration. It checks every detection, each black box verdict
+(blocked in \texttt{NANOSLEEP}, interference naming the hog, self overrun),
+each rung of the ladder, strike persistence across restarts and orphan free
+shutdown. Figure~\ref{fig:top} shows a frame captured during the hog stage.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{../../assets/screenshots/top_interference.png}
+\caption{\texttt{lw\_top} on QNX 8.0 with the policy enforced, rendered from
+captured terminal output: the black box attributes about 28\,ms of CPU time
+during the missed window to the hog's two threads at priority 30.}
+\label{fig:top}
+\end{figure}
+
+\subsection{Defects found}
+Testing exposed an 8 bit overflow of the recovery counter (caught by
+\texttt{-Werror}), unavailable type names after the privilege transition
+(fixed by opening the policy beforehand), orphaned tasks on shutdown (the
+daemon now stops launched tasks), unnamed exited processes in reports (names
+now come from trace events), and a missing \texttt{public\_channel} right in
+the recorder's policy.
+
+\section{Limitations}
+\begin{itemize}
+\item No run on Raspberry Pi 5 yet; the watchdog rung sets a flag and logs
+until the board's hardware watchdog is connected.
+\item Timing values in logs describe injected faults in a virtual machine and
+are not performance measurements. VM scheduling delays of several
+milliseconds were observed; the demonstration limits were widened so the tests
+depend only on injected faults.
+\item latewatch is a development and diagnosis aid, not a certified safety
+mechanism.
+\end{itemize}
+
+\section{Availability}
+Source, policy, scripts and test logs are in the project repository under the
+MIT licence. The repository contains no QNX software, images or licence keys.
+
+\end{document}
