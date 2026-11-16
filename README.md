@@ -1,15 +1,53 @@
 # latewatch
 
+![latewatch: catch it late, know why](assets/thumbnail.png)
+
 **Deadline supervision and a timing-fault black box for QNX 8.0.**
 
-latewatch catches the failure that process monitors miss: a task that is still
-alive, but late or out of order. It escalates in steps (log, degrade, restart,
-withhold the hardware watchdog), and when something is late it freezes a kernel
-trace of the moments before the fault and explains *why*: was the task
-computing too long, starved by another thread (and which one), or blocked?
+`QNX SDP 8.0` · `C11` · `33/33 system checks with the security policy enforced` · `0 compiler warnings (-Werror)` · `MIT`
 
-It is written in C on QNX native interfaces: message passing, pulses, a
-resource manager, kernel tracing and the QNX security policy.
+latewatch catches the failure that process monitors miss: a task that is still
+alive, but **late or out of order**. It escalates in steps (log, degrade,
+restart, withhold the hardware watchdog), and when something is late it
+freezes a kernel trace of the moments before the fault and states **why**:
+the task overran its own computation, another thread held the CPU (named, with
+its priority), or the task was blocked (and in which kernel state).
+
+It is written in C directly on QNX's native interfaces: message passing,
+pulses, timers, a resource manager, kernel event tracing and security
+policies. No middleware, no Linux compatibility layer.
+
+## At a glance
+
+| | |
+|---|---|
+| **Detects** | late steps, silent tasks (within 1 ms of the limit), skipped or out-of-order steps |
+| **Responds** | log, degrade, restart (strikes kept), withhold the watchdog |
+| **Explains** | SELF OVERRUN, INTERFERENCE (which threads, which priority), BLOCKED (which state), from a frozen kernel trace |
+| **Protects** | reports accepted only from the registering connection; custom policy permission `latewatch:register`; privilege drop after start-up |
+| **Proven on** | QNX 8.0 (x86_64, QEMU/KVM): unit 13/13, scenario 31/31 without a policy, 33/33 with the policy enforced in consecutive runs |
+
+## For judges: where the QNX work is
+
+| QNX technology | File | What to look at |
+|---|---|---|
+| Native message passing and pulses | [src/server/latewatchd.c](src/server/latewatchd.c) | `name_attach`, the `MsgReceive` loop, `owns()` checking the kernel `scoid` of every pulse |
+| Timers as pulses | [src/server/latewatchd.c](src/server/latewatchd.c) | `start_tick_timer`: `timer_create` + `SIGEV_PULSE_INIT` |
+| Bounded IPC | [src/server/latewatchd.c](src/server/latewatchd.c) | `blackbox_notify`: `TimerTimeout` on send and reply |
+| Resource manager | [src/server/status.c](src/server/status.c) | `/dev/latewatch/status` via `secpol_resmgr_attach`, `iofunc_read_verify` |
+| Security policies | [src/server/latewatchd.c](src/server/latewatchd.c), [policy/qemu-x86_64.secpol](policy/qemu-x86_64.secpol) | custom permission, `secpol_transition_type`, typed `posix_spawn` |
+| Kernel event tracing | [src/blackbox/lw_blackbox.c](src/blackbox/lw_blackbox.c) | `tracelog_*` ring mode, `TraceEvent` class selection, `traceparser_*` analysis |
+| Real-time scheduling | everywhere | `SCHED_FIFO` priorities 40 / 20 / 10; explicit priority drop after an inherited-priority receive |
+
+**Verify it yourself** (QNX SDP 8.0 environment loaded, Linux or WSL2 host with QEMU):
+
+```bash
+make
+mkqnximage --type=qemu --arch=x86_64 --secpol=secure --policy=$PWD/policy/qemu-x86_64.secpol \
+           --ssh-ident=$HOME/.ssh/id_ed25519.pub --noprompt      # run inside an empty directory
+scripts/qemu.sh start <that_directory> 2224
+scripts/qemu.sh test  <that_directory> 2224 secure                # expect: 33 passed, 0 failed
+```
 
 ![lw_top showing the black box diagnosing CPU interference](assets/screenshots/top_interference.png)
 
