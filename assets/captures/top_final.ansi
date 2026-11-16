@@ -1,0 +1,25 @@
+[1;36mlatewatch  deadline supervision for QNX 8.0[0m[2m   Mon Nov 16 07:16:24 2026
+[0m[2m----------------------------------------------------------------------------
+[0m[1;32mlatewatch supervisor  uptime 10.2 s  watchdog kicking  rejected-pulses 0
+[0msecurity policy 2480222294  type latewatchd_run_t  denied-registrations 1  last-incident 2
+[0mID  NAME             PID     STATE      CP  STRIKES RESTARTS
+[0m[1;32m0   demo-plant       1732633 ok         2   0       1       
+[0m
+[0mrecent violations (oldest first, 8 total):
+[0m  t=   3036.5 ms  demo-plant   deadline  cp 2->2  observed 30.52 ms  limit 30.00 ms  strikes 1  -> log
+[0m  t=   3116.6 ms  demo-plant   alive     cp 2->2  observed 120.24 ms  limit 120.00 ms  strikes 2  -> log
+[0m  t=   6193.6 ms  demo-plant   deadline  cp 1->1  observed 8.52 ms  limit 8.00 ms  strikes 1  -> log
+[0m  t=   6209.7 ms  demo-plant   deadline  cp 1->1  observed 8.11 ms  limit 8.00 ms  strikes 2  -> log
+[0m[1;33m  t=   6226.5 ms  demo-plant   deadline  cp 1->1  observed 8.38 ms  limit 8.00 ms  strikes 3  -> degrade
+[0m[1;33m  t=   6243.7 ms  demo-plant   deadline  cp 1->1  observed 8.84 ms  limit 8.00 ms  strikes 4  -> degrade
+[0m[1;33m  t=   6259.7 ms  demo-plant   deadline  cp 1->1  observed 8.21 ms  limit 8.00 ms  strikes 5  -> degrade
+[0m[1;33m  t=   6276.6 ms  demo-plant   deadline  cp 1->1  observed 8.56 ms  limit 8.00 ms  strikes 6  -> restart
+[0m[2m----------------------------------------------------------------------------
+[0m[1;36mblack box: latest incident 2
+[0mincident 2  task demo-plant (pid 1679385)  deadline violation cp 1->1  observed 8.52 ms  limit 8.00 ms  strikes 1
+[0mtrace: /tmp/latewatch/incident-002.kev
+[0mwindow: last 8.52 ms of trace (187 thread events in window)
+[0m  task running     7.61 ms   89.3%
+[0m  task ready       0.91 ms   10.7%  (wanted a CPU, did not get one)
+[0m[1;33mverdict: SELF OVERRUN - the task was on a CPU for 89% of the window; the delay is in its own computation, not CPU contention
+[0m

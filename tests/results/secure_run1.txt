@@ -1,0 +1,246 @@
+﻿# Secure-mode run 1 of 3, 2026-11-16 10:12:21 +03:00, QNX 8.0 x86_64 QEMU/KVM (WSL2 on Windows), policy/qemu-x86_64.secpol enforced; latewatchd_t, lw_blackbox_t, user_root_t shell
+QNX latewatch-secure 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+----- steady state
+latewatch supervisor  uptime 2.0 s  watchdog kicking  rejected-pulses 0
+security policy 2480222294  type latewatchd_run_t  denied-registrations 0  last-incident 0
+ID  NAME             PID     STATE      CP  STRIKES RESTARTS
+0   demo-plant       1654809 ok         2   0       0       
+
+recent violations (oldest first, 0 total):
+PASS  daemon ready
+PASS  demo registered
+PASS  status file served by resource manager
+===== S: forged pulses from a connection that does not own the task
+PASS  all 10 forged pulses rejected by scoid ownership check
+PASS  real task unaffected by forgery (still registered, never restarted)
+===== R: registration attempt from a process type without latewatch:register
+lw_rogue: sent 10 forged checkpoint pulses for task 0
+lw_rogue: registration refused: Operation not permitted
+PASS  policy refused registration (EPERM)
+PASS  daemon logged the denial
+PASS  status counts the denial
+===== C: 300 ms stall (silent task)
+PASS  silent task caught by timer tick (deadline)
+PASS  silent task caught by alive supervision
+PASS  black box recorder running
+----- black box incident 1
+incident 1  task demo-plant (pid 1654809)  deadline violation cp 2->2  observed 32.21 ms  limit 30.00 ms  strikes 1
+trace: /tmp/latewatch/incident-001.kev
+window: last 32.21 ms of trace (2088 thread events in window)
+  task running     0.03 ms    0.1%
+  task ready       0.05 ms    0.1%  (wanted a CPU, did not get one)
+  task blocked    32.08 ms   99.6%  (mostly NANOSLEEP)
+verdict: BLOCKED - the task spent 32.08 ms in NANOSLEEP; it stopped making progress without competing for the CPU
+PASS  stall incident frozen and analysed
+PASS  black box blames blocking (sleep), not CPU
+===== B: skipped step (sequence error)
+PASS  skipped compute caught as sequence error
+===== H: higher-priority CPU hog starves the plant (interference)
+----- black box incident 3
+incident 3  task demo-plant (pid 1654809)  deadline violation cp 2->2  observed 30.23 ms  limit 30.00 ms  strikes 1
+trace: /tmp/latewatch/incident-003.kev
+window: last 30.23 ms of trace (499 thread events in window)
+  task running     0.35 ms    1.1%
+  task ready      29.88 ms   98.9%  (wanted a CPU, did not get one)
+verdict: INTERFERENCE - the task was ready but not running for 29.88 ms; the CPUs were held by:
+    pid 1896472 tid 1 prio 30  tmp/lw/lw_rogue                          29.75 ms
+    pid 1896472 tid 2 prio 30  tmp/lw/lw_rogue                          28.58 ms
+    pid 1 tid 6 prio 254  /proc/boot/procnto-smp-instr             0.61 ms
+    pid 1642519 tid 1 prio 40  /tmp/lw/latewatchd                       0.37 ms
+    pid 1 tid 14 prio 40  /proc/boot/procnto-smp-instr             0.21 ms
+PASS  starved plant detected (deadline)
+PASS  black box diagnoses interference
+PASS  black box names the hog as the CPU holder
+PASS  supervisor kept running above the hog
+===== A: compute overrun burst (8 cycles of +15 ms)
+----- after overrun
+latewatch supervisor  uptime 15.5 s  watchdog kicking  rejected-pulses 10
+security policy 2480222294  type latewatchd_run_t  denied-registrations 1  last-incident 4
+ID  NAME             PID     STATE      CP  STRIKES RESTARTS
+0   demo-plant       2007065 ok         1   0       1       
+
+recent violations (oldest first, 12 total):
+  t=   3217.5 ms  demo-plant   deadline  cp 2->2  observed 32.21 ms  limit 30.00 ms  strikes 1  -> log
+  t=   3266.0 ms  demo-plant   alive     cp 2->2  observed 120.53 ms  limit 120.00 ms  strikes 2  -> log
+  t=   3366.1 ms  demo-plant   alive     cp 2->2  observed 120.14 ms  limit 120.00 ms  strikes 3  -> degrade
+  t=   6257.3 ms  demo-plant   sequence  cp 0->2  observed 0.43 ms  limit 0.00 ms  strikes 1  -> log
+  t=   9298.8 ms  demo-plant   deadline  cp 2->2  observed 30.23 ms  limit 30.00 ms  strikes 1  -> log
+  t=   9388.9 ms  demo-plant   alive     cp 2->2  observed 120.05 ms  limit 120.00 ms  strikes 2  -> log
+  t=  12495.8 ms  demo-plant   deadline  cp 1->1  observed 8.72 ms  limit 8.00 ms  strikes 1  -> log
+  t=  12511.9 ms  demo-plant   deadline  cp 1->1  observed 8.12 ms  limit 8.00 ms  strikes 2  -> log
+  t=  12528.8 ms  demo-plant   deadline  cp 1->1  observed 8.43 ms  limit 8.00 ms  strikes 3  -> degrade
+  t=  12546.0 ms  demo-plant   deadline  cp 1->1  observed 8.97 ms  limit 8.00 ms  strikes 4  -> degrade
+  t=  12561.9 ms  demo-plant   deadline  cp 1->1  observed 8.24 ms  limit 8.00 ms  strikes 5  -> degrade
+  t=  12578.9 ms  demo-plant   deadline  cp 1->1  observed 8.49 ms  limit 8.00 ms  strikes 6  -> restart
+PASS  overrun detected as deadline miss in the compute step
+PASS  third strike degrades the task
+PASS  task received degrade request
+PASS  sixth strike restarts the task
+PASS  killed task was respawned
+PASS  restarted task re-registered, strikes kept
+----- black box incident 4
+incident 4  task demo-plant (pid 1654809)  deadline violation cp 1->1  observed 8.72 ms  limit 8.00 ms  strikes 1
+trace: /tmp/latewatch/incident-004.kev
+window: last 8.72 ms of trace (216 thread events in window)
+  task running     8.67 ms   99.5%
+  task ready       0.05 ms    0.5%  (wanted a CPU, did not get one)
+verdict: SELF OVERRUN - the task was on a CPU for 99% of the window; the delay is in its own computation, not CPU contention
+PASS  black box diagnoses the overrun as the task's own computation
+===== D: repeated failures after restarts escalate to watchdog withhold
+----- after repeated failures
+latewatch supervisor  uptime 22.6 s  watchdog WITHHELD  rejected-pulses 10
+security policy 2480222294  type latewatchd_run_t  denied-registrations 1  last-incident 8
+ID  NAME             PID     STATE      CP  STRIKES RESTARTS
+0   demo-plant       2252825 ok         2   19      7       
+
+recent violations (oldest first, 31 total):
+  t=  15621.9 ms  demo-plant   deadline  cp 1->1  observed 8.27 ms  limit 8.00 ms  strikes 4  -> degrade
+  t=  15638.9 ms  demo-plant   deadline  cp 1->1  observed 8.69 ms  limit 8.00 ms  strikes 5  -> degrade
+  t=  15655.0 ms  demo-plant   deadline  cp 1->1  observed 8.11 ms  limit 8.00 ms  strikes 6  -> restart
+  t=  16587.9 ms  demo-plant   deadline  cp 1->1  observed 8.60 ms  limit 8.00 ms  strikes 7  -> restart
+  t=  17599.9 ms  demo-plant   deadline  cp 1->1  observed 8.79 ms  limit 8.00 ms  strikes 8  -> restart
+  t=  18611.9 ms  demo-plant   deadline  cp 1->1  observed 8.38 ms  limit 8.00 ms  strikes 9  -> restart
+  t=  19625.8 ms  demo-plant   deadline  cp 1->1  observed 8.17 ms  limit 8.00 ms  strikes 10  -> restart
+  t=  20637.9 ms  demo-plant   deadline  cp 1->1  observed 8.75 ms  limit 8.00 ms  strikes 11  -> restart
+  t=  21651.0 ms  demo-plant   deadline  cp 1->1  observed 8.79 ms  limit 8.00 ms  strikes 12  -> withhold-watchdog
+  t=  21666.9 ms  demo-plant   deadline  cp 1->1  observed 8.27 ms  limit 8.00 ms  strikes 13  -> withhold-watchdog
+  t=  21684.0 ms  demo-plant   deadline  cp 1->1  observed 8.76 ms  limit 8.00 ms  strikes 14  -> withhold-watchdog
+  t=  21699.9 ms  demo-plant   deadline  cp 1->1  observed 8.04 ms  limit 8.00 ms  strikes 15  -> withhold-watchdog
+  t=  21717.0 ms  demo-plant   deadline  cp 1->1  observed 8.48 ms  limit 8.00 ms  strikes 16  -> withhold-watchdog
+  t=  21733.9 ms  demo-plant   deadline  cp 1->1  observed 8.77 ms  limit 8.00 ms  strikes 17  -> withhold-watchdog
+  t=  21749.9 ms  demo-plant   deadline  cp 1->1  observed 8.19 ms  limit 8.00 ms  strikes 18  -> withhold-watchdog
+  t=  21767.0 ms  demo-plant   deadline  cp 1->1  observed 8.67 ms  limit 8.00 ms  strikes 19  -> withhold-watchdog
+PASS  strikes persisted across restarts to the final rung
+PASS  watchdog kicks withheld
+PASS  status file reports withheld watchdog
+PASS  no further pulses rejected beyond the forged ones
+===== Shutdown: SIGTERM must stop the daemon and every task it launched
+PASS  daemon stopped its launched task on SIGTERM
+PASS  daemon shut down cleanly
+PASS  no task left running after shutdown
+PASS  black box stopped cleanly
+----- daemon log
+latewatchd: ready  name=latewatch  prio=40  tick=1000 us  status=/dev/latewatch/status
+latewatchd: launched demo-plant pid 1654809 (spawn #1)
+latewatchd: secpol: policy 2480222294, now running as type latewatchd_run_t
+latewatchd: registered demo-plant as task 0 (pid 1654809)
+lw_demo: pid 1654809 registered as task 0; period 10 ms
+latewatchd: secpol DENIED registration from pid 1724440 (Operation not permitted)
+lw_demo: FAULT stall 300 ms
+latewatchd: demo-plant deadline cp 2->2 observed 32.21 ms limit 30.00 ms strikes 1 -> log
+latewatchd: black box froze incident 1 for demo-plant
+latewatchd: demo-plant alive cp 2->2 observed 120.53 ms limit 120.00 ms strikes 2 -> log
+latewatchd: demo-plant alive cp 2->2 observed 120.14 ms limit 120.00 ms strikes 3 -> degrade
+lw_demo: supervisor requested DEGRADED mode
+lw_demo: FAULT skipped compute step
+latewatchd: demo-plant sequence cp 0->2 observed 0.43 ms limit 0.00 ms strikes 1 -> log
+latewatchd: black box froze incident 2 for demo-plant
+latewatchd: demo-plant deadline cp 2->2 observed 30.23 ms limit 30.00 ms strikes 1 -> log
+latewatchd: black box froze incident 3 for demo-plant
+latewatchd: demo-plant alive cp 2->2 observed 120.05 ms limit 120.00 ms strikes 2 -> log
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.72 ms limit 8.00 ms strikes 1 -> log
+latewatchd: black box froze incident 4 for demo-plant
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.12 ms limit 8.00 ms strikes 2 -> log
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.43 ms limit 8.00 ms strikes 3 -> degrade
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.97 ms limit 8.00 ms strikes 4 -> degrade
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.24 ms limit 8.00 ms strikes 5 -> degrade
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.49 ms limit 8.00 ms strikes 6 -> restart
+latewatchd: demo-plant disconnected
+latewatchd: demo-plant pid 1654809 exited (signal 9); respawning
+latewatchd: launched demo-plant pid 2007065 (spawn #2)
+latewatchd: demo-plant re-registered as pid 2007065 (restart #1, strikes kept: 6)
+lw_demo: pid 2007065 registered as task 0; period 10 ms
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.24 ms limit 8.00 ms strikes 1 -> log
+latewatchd: black box froze incident 5 for demo-plant
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.78 ms limit 8.00 ms strikes 2 -> log
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.00 ms limit 8.00 ms strikes 3 -> degrade
+lw_demo: supervisor requested DEGRADED mode
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.27 ms limit 8.00 ms strikes 4 -> degrade
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.69 ms limit 8.00 ms strikes 5 -> degrade
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.11 ms limit 8.00 ms strikes 6 -> restart
+latewatchd: demo-plant disconnected
+latewatchd: demo-plant pid 2007065 exited (signal 9); respawning
+latewatchd: launched demo-plant pid 2129945 (spawn #3)
+latewatchd: demo-plant re-registered as pid 2129945 (restart #2, strikes kept: 6)
+lw_demo: pid 2129945 registered as task 0; period 10 ms
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.60 ms limit 8.00 ms strikes 7 -> restart
+latewatchd: demo-plant disconnected
+latewatchd: demo-plant pid 2129945 exited (signal 9); respawning
+latewatchd: launched demo-plant pid 2154521 (spawn #4)
+latewatchd: demo-plant re-registered as pid 2154521 (restart #3, strikes kept: 7)
+lw_demo: pid 2154521 registered as task 0; period 10 ms
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.79 ms limit 8.00 ms strikes 8 -> restart
+latewatchd: black box froze incident 6 for demo-plant
+latewatchd: demo-plant disconnected
+latewatchd: demo-plant pid 2154521 exited (signal 9); respawning
+latewatchd: launched demo-plant pid 2179097 (spawn #5)
+latewatchd: demo-plant re-registered as pid 2179097 (restart #4, strikes kept: 8)
+lw_demo: pid 2179097 registered as task 0; period 10 ms
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.38 ms limit 8.00 ms strikes 9 -> restart
+latewatchd: demo-plant disconnected
+latewatchd: demo-plant pid 2179097 exited (signal 9); respawning
+latewatchd: launched demo-plant pid 2203673 (spawn #6)
+latewatchd: demo-plant re-registered as pid 2203673 (restart #5, strikes kept: 9)
+lw_demo: pid 2203673 registered as task 0; period 10 ms
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.17 ms limit 8.00 ms strikes 10 -> restart
+latewatchd: black box froze incident 7 for demo-plant
+latewatchd: demo-plant disconnected
+latewatchd: demo-plant pid 2203673 exited (signal 9); respawning
+latewatchd: launched demo-plant pid 2228249 (spawn #7)
+latewatchd: demo-plant re-registered as pid 2228249 (restart #6, strikes kept: 10)
+lw_demo: pid 2228249 registered as task 0; period 10 ms
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.75 ms limit 8.00 ms strikes 11 -> restart
+latewatchd: demo-plant disconnected
+latewatchd: demo-plant pid 2228249 exited (signal 9); respawning
+latewatchd: launched demo-plant pid 2252825 (spawn #8)
+latewatchd: demo-plant re-registered as pid 2252825 (restart #7, strikes kept: 11)
+lw_demo: pid 2252825 registered as task 0; period 10 ms
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.79 ms limit 8.00 ms strikes 12 -> withhold-watchdog
+latewatchd: black box froze incident 8 for demo-plant
+latewatchd: WATCHDOG KICKS WITHHELD: system reset expected
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.27 ms limit 8.00 ms strikes 13 -> withhold-watchdog
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.76 ms limit 8.00 ms strikes 14 -> withhold-watchdog
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.04 ms limit 8.00 ms strikes 15 -> withhold-watchdog
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.48 ms limit 8.00 ms strikes 16 -> withhold-watchdog
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.77 ms limit 8.00 ms strikes 17 -> withhold-watchdog
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.19 ms limit 8.00 ms strikes 18 -> withhold-watchdog
+lw_demo: FAULT compute overrun (+15 ms)
+latewatchd: demo-plant deadline cp 1->1 observed 8.67 ms limit 8.00 ms strikes 19 -> withhold-watchdog
+latewatchd: shutdown: stopped demo-plant pid 2252825
+latewatchd: shutdown complete
+----- black box log
+lw_blackbox: recording (ring of 64 buffers) into /tmp/latewatch
+lw_blackbox: incident 1 written to /tmp/latewatch/incident-001.txt
+lw_blackbox: incident 2 written to /tmp/latewatch/incident-002.txt
+lw_blackbox: incident 3 written to /tmp/latewatch/incident-003.txt
+lw_blackbox: incident 4 written to /tmp/latewatch/incident-004.txt
+lw_blackbox: incident 5 written to /tmp/latewatch/incident-005.txt
+lw_blackbox: incident 6 written to /tmp/latewatch/incident-006.txt
+lw_blackbox: incident 7 written to /tmp/latewatch/incident-007.txt
+lw_blackbox: incident 8 written to /tmp/latewatch/incident-008.txt
+lw_blackbox: stopped
+===== RESULT: 33 passed, 0 failed

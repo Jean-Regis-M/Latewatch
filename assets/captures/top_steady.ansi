@@ -1,0 +1,11 @@
+[1;36mlatewatch  deadline supervision for QNX 8.0[0m[2m   Mon Nov 16 07:16:17 2026
+[0m[2m----------------------------------------------------------------------------
+[0m[1;32mlatewatch supervisor  uptime 3.0 s  watchdog kicking  rejected-pulses 0
+[0msecurity policy 2480222294  type latewatchd_run_t  denied-registrations 0  last-incident 0
+[0mID  NAME             PID     STATE      CP  STRIKES RESTARTS
+[0m[1;32m0   demo-plant       1679385 ok         2   0       0       
+[0m
+[0mrecent violations (oldest first, 0 total):
+[0m[2m----------------------------------------------------------------------------
+[0m[2mblack box: no incidents recorded
+[0m

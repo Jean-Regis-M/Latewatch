@@ -1,0 +1,24 @@
+[1;36mlatewatch  deadline supervision for QNX 8.0[0m[2m   Mon Nov 16 07:16:20 2026
+[0m[2m----------------------------------------------------------------------------
+[0m[1;32mlatewatch supervisor  uptime 6.2 s  watchdog kicking  rejected-pulses 0
+[0msecurity policy 2480222294  type latewatchd_run_t  denied-registrations 0  last-incident 1
+[0mID  NAME             PID     STATE      CP  STRIKES RESTARTS
+[0m[1;32m0   demo-plant       1679385 ok         2   0       0       
+[0m
+[0mrecent violations (oldest first, 2 total):
+[0m  t=   3036.5 ms  demo-plant   deadline  cp 2->2  observed 30.52 ms  limit 30.00 ms  strikes 1  -> log
+[0m  t=   3116.6 ms  demo-plant   alive     cp 2->2  observed 120.24 ms  limit 120.00 ms  strikes 2  -> log
+[0m[2m----------------------------------------------------------------------------
+[0m[1;36mblack box: latest incident 1
+[0mincident 1  task demo-plant (pid 1679385)  deadline violation cp 2->2  observed 30.52 ms  limit 30.00 ms  strikes 1
+[0mtrace: /tmp/latewatch/incident-001.kev
+[0mwindow: last 30.52 ms of trace (594 thread events in window)
+[0m  task running     0.77 ms    2.5%
+[0m  task ready      29.75 ms   97.5%  (wanted a CPU, did not get one)
+[0m[1;31mverdict: INTERFERENCE - the task was ready but not running for 29.75 ms; the CPUs were held by:
+[0m    pid 1691672 tid 2 prio 30  ./lw_rogue                               27.90 ms
+[0m    pid 1691672 tid 1 prio 30  ./lw_rogue                               27.28 ms
+[0m    pid 1650710 tid 2 prio 10  ./lw_blackbox                            1.65 ms
+[0m    pid 1 tid 3 prio 255  /proc/boot/procnto-smp-instr             1.65 ms
+[0m    pid 1 tid 6 prio 254  /proc/boot/procnto-smp-instr             0.45 ms
+[0m

@@ -1,0 +1,11 @@
+build/
+*.kev
+*.o
+*.pid
+console.log
+# Never commit QNX licence material, keys or images
+*.img
+*.ifs
+.qnx/
+*.pem
+id_*
